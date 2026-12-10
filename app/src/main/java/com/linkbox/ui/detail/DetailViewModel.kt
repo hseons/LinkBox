@@ -1,5 +1,7 @@
 package com.linkbox.ui.detail
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.linkbox.AppContainer
@@ -7,6 +9,7 @@ import com.linkbox.data.local.entity.ArticleEntity
 import com.linkbox.data.local.entity.CategoryEntity
 import com.linkbox.data.local.entity.TagEntity
 import com.linkbox.domain.model.LinkWithMeta
+import com.linkbox.network.AiSummaryService
 import com.linkbox.network.MetadataResult
 import com.linkbox.ui.common.SnackMessage
 import com.linkbox.worker.MetadataWorker
@@ -37,6 +40,51 @@ class DetailViewModel(
     /** v1.2：是否已有离线正文。 */
     val article: StateFlow<ArticleEntity?> = container.articleRepository.observe(linkId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** v1.4：AI 摘要进行中。 */
+    var generatingSummary by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    /** 生成 AI 摘要：优先用离线正文，没有就用描述。 */
+    fun generateAiSummary() {
+        if (generatingSummary) return
+        viewModelScope.launch {
+            val current = item.value ?: return@launch
+            val settings = container.settingsRepository.current()
+            val config = AiSummaryService.Config(
+                endpoint = settings.aiEndpoint,
+                model = settings.aiModel,
+                apiKey = settings.aiApiKey
+            )
+            if (!config.isReady) {
+                _messages.tryEmit(SnackMessage("先在设置里配置 AI 接口"))
+                return@launch
+            }
+            val article = container.articleRepository.get(linkId)
+            val text = article?.text ?: current.link.description.orEmpty()
+            if (text.length < 80) {
+                _messages.tryEmit(SnackMessage("内容太少，先抓取离线正文再试"))
+                return@launch
+            }
+            generatingSummary = true
+            when (val result = container.aiSummaryService.summarize(config, current.link.title, text)) {
+                is AiSummaryService.Result.Ok -> {
+                    repository.saveAiSummary(linkId, result.summary)
+                    _messages.tryEmit(SnackMessage("摘要已生成"))
+                }
+                is AiSummaryService.Result.Error ->
+                    _messages.tryEmit(SnackMessage(result.reason))
+            }
+            generatingSummary = false
+        }
+    }
+
+    fun clearAiSummary() {
+        viewModelScope.launch {
+            repository.saveAiSummary(linkId, null)
+            _messages.tryEmit(SnackMessage("摘要已删除"))
+        }
+    }
 
     fun markOpened() {
         viewModelScope.launch { repository.markOpened(linkId) }

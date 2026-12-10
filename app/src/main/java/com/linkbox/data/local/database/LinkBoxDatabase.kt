@@ -16,7 +16,7 @@ import com.linkbox.data.local.entity.SearchHistoryEntity
 import com.linkbox.data.local.entity.TagEntity
 
 /**
- * 数据库版本 4（v1.3）。
+ * 数据库版本 5（v1.4）。
  *
  * 迁移规范：任何字段变化都必须新增 Migration 并提升 version，
  * 禁止使用 fallbackToDestructiveMigration()，避免升级时丢失用户收藏。
@@ -32,7 +32,7 @@ import com.linkbox.data.local.entity.TagEntity
         ArticleEntity::class,
         CategoryRuleEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class LinkBoxDatabase : RoomDatabase() {
@@ -128,8 +128,20 @@ abstract class LinkBoxDatabase : RoomDatabase() {
             }
         }
 
-        /** 预留迁移列表：新增版本时在此追加，例如 MIGRATION_4_5。 */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        /** v4 → v5：AI 摘要字段与三个接口配置列。 */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `links` ADD COLUMN `ai_summary` TEXT")
+                db.execSQL("ALTER TABLE `links` ADD COLUMN `ai_summary_at` INTEGER")
+                db.execSQL("ALTER TABLE `app_settings` ADD COLUMN `ai_endpoint` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `app_settings` ADD COLUMN `ai_model` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `app_settings` ADD COLUMN `ai_api_key` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /** 预留迁移列表：新增版本时在此追加，例如 MIGRATION_5_6。 */
+        val MIGRATIONS: Array<Migration> =
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
         @Volatile
         private var instance: LinkBoxDatabase? = null

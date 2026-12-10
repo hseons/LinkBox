@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Edit
@@ -242,6 +243,15 @@ fun DetailScreen(
                     label = if (!link.coverPath.isNullOrBlank()) "封面已缓存" else "缓存封面",
                     onClick = { viewModel.cacheCover() }
                 )
+                ActionPill(
+                    icon = Icons.Filled.AutoAwesome,
+                    label = when {
+                        viewModel.generatingSummary -> "生成中…"
+                        link.aiSummary.isNullOrBlank() -> "AI 摘要"
+                        else -> "重新生成"
+                    },
+                    onClick = { viewModel.generateAiSummary() }
+                )
             }
 
             if (link.metadataStatus == MetadataStatus.FAILED.name) {
@@ -329,6 +339,33 @@ fun DetailScreen(
             )
             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                 TextButton(onClick = { viewModel.saveNote(noteText) }) { Text("保存备注") }
+            }
+
+            if (!link.aiSummary.isNullOrBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Filled.AutoAwesome,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.size(6.dp))
+                            Text("AI 摘要", style = MaterialTheme.typography.labelLarge)
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { viewModel.clearAiSummary() }) { Text("删除") }
+                        }
+                        Text(
+                            text = link.aiSummary.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
             }
 
             if (!link.description.isNullOrBlank()) {

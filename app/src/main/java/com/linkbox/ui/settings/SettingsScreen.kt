@@ -18,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -54,6 +55,7 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showPrivacy by remember { mutableStateOf(false) }
     var showChangelog by remember { mutableStateOf(false) }
+    var showAiConfig by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -62,6 +64,14 @@ fun SettingsScreen(
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { viewModel.readBackup(it) } }
+
+    val bookmarkLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> uri?.let { viewModel.importBookmarks(it) } }
+
+    val markdownLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri -> uri?.let { viewModel.exportMarkdown(it) } }
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { snackbarHostState.showLinkMessage(it) }
@@ -218,6 +228,20 @@ fun SettingsScreen(
                     importLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*"))
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ClickRow(
+                    title = "导入浏览器书签",
+                    subtitle = "支持 Chrome / Edge / Firefox / Safari 导出的 HTML"
+                ) {
+                    bookmarkLauncher.launch(arrayOf("text/html", "application/octet-stream", "*/*"))
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ClickRow(
+                    title = "导出 Markdown",
+                    subtitle = "按分类整理成 .md，方便贴进笔记软件"
+                ) {
+                    markdownLauncher.launch(viewModel.markdownFileName())
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -231,6 +255,20 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+
+            SettingsGroup("AI 摘要（可选）") {
+                ClickRow(
+                    title = "接口配置",
+                    subtitle = viewModel.aiStatus(state)
+                ) { showAiConfig = true }
+                Text(
+                    text = "只用你自己的 OpenAI 兼容接口。开启后，生成摘要时会把该条链接的标题与正文发送给你填写的服务，" +
+                        "LinkBox 本身不上传任何数据。密钥以明文保存在本机数据库，仅建议在自有设备上使用。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
             }
 
             SettingsGroup("关于") {
@@ -277,6 +315,63 @@ fun SettingsScreen(
                 )
             },
             confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("知道了") } }
+        )
+    }
+
+    if (showAiConfig) {
+        var endpoint by remember { mutableStateOf(state.settings.aiEndpoint) }
+        var model by remember { mutableStateOf(state.settings.aiModel) }
+        var apiKey by remember { mutableStateOf(state.settings.aiApiKey) }
+        AlertDialog(
+            onDismissRequest = { showAiConfig = false },
+            title = { Text("AI 摘要接口") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = endpoint,
+                        onValueChange = { endpoint = it },
+                        label = { Text("接口地址") },
+                        placeholder = { Text("https://api.openai.com/v1") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = model,
+                        onValueChange = { model = it },
+                        label = { Text("模型") },
+                        placeholder = { Text("gpt-4o-mini") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = apiKey,
+                        onValueChange = { apiKey = it },
+                        label = { Text("API Key") },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = "密钥只保存在本机数据库，不会同步或上传。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                    TextButton(onClick = {
+                        viewModel.clearAiConfig()
+                        endpoint = ""
+                        model = ""
+                        apiKey = ""
+                    }) { Text("清除配置") }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.saveAiConfig(endpoint, model, apiKey)
+                    showAiConfig = false
+                }, enabled = endpoint.isNotBlank() && model.isNotBlank()) { Text("保存") }
+            },
+            dismissButton = { TextButton(onClick = { showAiConfig = false }) { Text("取消") } }
         )
     }
 

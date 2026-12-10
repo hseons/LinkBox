@@ -123,6 +123,35 @@ class LinkRepository(
         }
     }
 
+    /**
+     * 书签导入专用：只校验协议与规范化去重，不做 DNS 解析。
+     * 导入本身不联网，真正抓取时（MetadataWorker / 前台解析）仍会走完整的安全校验，
+     * 否则导入几百条书签会做几百次 DNS 查询。
+     */
+    suspend fun importLink(rawUrl: String, titleHint: String? = null): AddLinkOutcome {
+        val trimmed = rawUrl.trim()
+        val scheme = trimmed.substringBefore("://", "").lowercase()
+        if (scheme != "http" && scheme != "https") return AddLinkOutcome.Rejected("只支持 http 或 https 链接")
+        val normalized = UrlNormalizer.normalize(trimmed)
+        linkDao.findByNormalizedUrl(normalized)?.let { return AddLinkOutcome.Duplicate(it.id) }
+        val now = System.currentTimeMillis()
+        val entity = LinkEntity(
+            originalUrl = trimmed,
+            normalizedUrl = normalized,
+            title = titleHint?.trim()?.takeIf { it.isNotBlank() },
+            categoryId = categoryRepository.fallbackCategoryId(),
+            createdAt = now,
+            updatedAt = now,
+            metadataStatus = MetadataStatus.PENDING.name
+        )
+        return try {
+            AddLinkOutcome.Added(linkDao.insert(entity))
+        } catch (e: Exception) {
+            linkDao.findByNormalizedUrl(normalized)?.let { return AddLinkOutcome.Duplicate(it.id) }
+            AddLinkOutcome.Rejected("保存失败")
+        }
+    }
+
     suspend fun addLinks(
         urls: List<String>,
         sourceApp: String? = null,
@@ -220,6 +249,10 @@ class LinkRepository(
         }
         return changed
     }
+
+    /** v1.4：保存 AI 摘要（传 null 表示清除）。 */
+    suspend fun saveAiSummary(linkId: Long, summary: String?) =
+        linkDao.setAiSummary(linkId, summary?.trim()?.takeIf { it.isNotBlank() }, System.currentTimeMillis())
 
     /** v1.3：把封面下载到本地，返回是否成功（文件读写放到 IO 线程）。 */
     suspend fun cacheCover(linkId: Long): Boolean {

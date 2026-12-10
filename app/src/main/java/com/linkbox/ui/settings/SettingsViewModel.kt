@@ -1,6 +1,7 @@
 package com.linkbox.ui.settings
 
 import android.net.Uri
+import com.linkbox.network.AiSummaryService
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.linkbox.AppContainer
@@ -123,6 +124,63 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             coverStats.value = 0 to 0L
             _messages.tryEmit(SnackMessage("封面缓存已清理"))
         }
+    }
+
+    /** v1.4：保存 AI 接口配置。 */
+    fun saveAiConfig(endpoint: String, model: String, apiKey: String) {
+        viewModelScope.launch {
+            settingsRepository.setAiConfig(endpoint, model, apiKey)
+            _messages.tryEmit(SnackMessage("AI 接口配置已保存"))
+        }
+    }
+
+    fun clearAiConfig() {
+        viewModelScope.launch {
+            settingsRepository.clearAiConfig()
+            _messages.tryEmit(SnackMessage("已清除 AI 配置"))
+        }
+    }
+
+    /** v1.4：导入浏览器书签 HTML。 */
+    fun importBookmarks(uri: Uri) {
+        viewModelScope.launch {
+            busyState.value = true
+            val result = container.bookmarkImportManager.importFrom(uri)
+            busyState.value = false
+            result.fold(
+                onSuccess = { summary ->
+                    _messages.tryEmit(
+                        SnackMessage(
+                            "导入完成：新增 ${summary.added} 条，跳过重复 ${summary.duplicate} 条" +
+                                if (summary.rejected > 0) "，${summary.rejected} 条无法保存" else ""
+                        )
+                    )
+                },
+                onFailure = { error ->
+                    _messages.tryEmit(SnackMessage("导入失败：${error.message ?: "文件不可用"}"))
+                }
+            )
+        }
+    }
+
+    /** v1.4：导出 Markdown。 */
+    fun exportMarkdown(uri: Uri) {
+        viewModelScope.launch {
+            busyState.value = true
+            val result = container.markdownExportManager.export(uri)
+            busyState.value = false
+            result.fold(
+                onSuccess = { count -> _messages.tryEmit(SnackMessage("已导出 $count 条链接到 Markdown")) },
+                onFailure = { error -> _messages.tryEmit(SnackMessage("导出失败：${error.message ?: "写入被拒绝"}")) }
+            )
+        }
+    }
+
+    fun markdownFileName(): String = com.linkbox.data.backup.MarkdownExporter.suggestedFileName()
+
+    fun aiStatus(state: SettingsUiState): String {
+        val config = AiSummaryService.Config(state.settings.aiEndpoint, state.settings.aiModel, state.settings.aiApiKey)
+        return if (config.isReady) "已配置 · ${state.settings.aiModel}" else "未配置（可选，用你自己的 OpenAI 兼容接口）"
     }
 
     fun suggestedBackupName(): String = container.backupManager.suggestedFileName()

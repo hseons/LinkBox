@@ -48,7 +48,10 @@ data class LinkEntity(
     /** 用户手动改过分类后置为 true，自动分类不再覆盖。 */
     @ColumnInfo(name = "category_locked") val categoryLocked: Boolean = false,
     /** v1.3：本地封面文件路径，为空时回落到 imageUrl。 */
-    @ColumnInfo(name = "cover_path") val coverPath: String? = null
+    @ColumnInfo(name = "cover_path") val coverPath: String? = null,
+    /** v1.4：可选的 AI 摘要（用户手动生成）。 */
+    @ColumnInfo(name = "ai_summary") val aiSummary: String? = null,
+    @ColumnInfo(name = "ai_summary_at") val aiSummaryAt: Long? = null
 ) {
     /** 列表中展示的标题，标题为空时回落域名，绝不展示空行。 */
     val displayTitle: String

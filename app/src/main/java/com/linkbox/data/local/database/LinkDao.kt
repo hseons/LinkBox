@@ -65,6 +65,9 @@ interface LinkDao {
     @Query("UPDATE links SET metadata_status = :status, updated_at = :now WHERE id = :id")
     suspend fun setMetadataStatus(id: Long, status: String, now: Long)
 
+    @Query("UPDATE links SET ai_summary = :summary, ai_summary_at = :now, updated_at = :now WHERE id = :id")
+    suspend fun setAiSummary(id: Long, summary: String?, now: Long)
+
     @Query("UPDATE links SET cover_path = :path, updated_at = :now WHERE id = :id")
     suspend fun setCoverPath(id: Long, path: String?, now: Long)
 

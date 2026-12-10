@@ -1,5 +1,33 @@
 # LinkBox 更新日志
 
+## v1.4.0
+
+### 新增
+
+- **导入浏览器书签**：设置 →「导入浏览器书签」，支持 Chrome / Edge / Firefox / Safari 导出的
+  Netscape 书签 HTML。按最近的文件夹名归属链接（同时写成标签），自动去重、按规则重新分类，
+  导入完成提示新增/跳过数量。
+- **导出 Markdown**：设置 →「导出 Markdown」，按分类把链接整理成 `.md`（含域名、保存时间、
+  星标、标签、备注），方便贴进 Obsidian / Notion。
+- **可选 AI 摘要**：设置里填自己的 OpenAI 兼容接口（地址 / 模型 / Key），详情页「AI 摘要」可生成
+  3 条要点，结果保存在本机，可删除。默认关闭，未配置时不影响任何功能。
+
+### 修复
+
+- 导入路径不再逐条做 DNS 校验（导入几百条书签会变慢），抓取时仍然完整校验。
+- 书签文件读取改用手写循环，避免 `InputStream.readNBytes`（Android 13 才有）在低版本崩溃。
+- API Key 输入框改为密码遮挡。
+
+### 数据
+
+- 数据库 4 → 5：`MIGRATION_4_5` 新增 `links.ai_summary` / `ai_summary_at`，
+  `app_settings.ai_endpoint` / `ai_model` / `ai_api_key`。
+
+### 质量
+
+- 单元测试 44 → 57（新增 `BookmarkImporterTest` 6 例、`MarkdownExporterTest` 4 例、
+  `AiSummaryServiceTest` 3 例），全部通过。
+
 ## v1.3.0
 
 ### 新增

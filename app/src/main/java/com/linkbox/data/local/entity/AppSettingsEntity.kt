@@ -17,6 +17,10 @@ data class AppSettingsEntity(
     @ColumnInfo(name = "show_cover") val showCover: Boolean = true,
     /** v1.2：保存链接后是否自动抓取正文用于离线阅读。 */
     @ColumnInfo(name = "auto_offline_article", defaultValue = "0") val autoOfflineArticle: Boolean = false,
+    /** v1.4：可选 AI 摘要配置（OpenAI 兼容接口）。 */
+    @ColumnInfo(name = "ai_endpoint", defaultValue = "") val aiEndpoint: String = "",
+    @ColumnInfo(name = "ai_model", defaultValue = "") val aiModel: String = "",
+    @ColumnInfo(name = "ai_api_key", defaultValue = "") val aiApiKey: String = "",
     /** v1.3：保存链接后把封面下载到本地。 */
     @ColumnInfo(name = "auto_cover", defaultValue = "0") val autoCover: Boolean = false,
     /** v1.2：阅读页字号倍率。 */

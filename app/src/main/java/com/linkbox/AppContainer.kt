@@ -2,6 +2,8 @@ package com.linkbox
 
 import android.content.Context
 import com.linkbox.data.backup.BackupManager
+import com.linkbox.data.backup.BookmarkImportManager
+import com.linkbox.data.backup.MarkdownExportManager
 import com.linkbox.data.backup.RestoreManager
 import com.linkbox.data.local.CoverStorage
 import com.linkbox.data.local.database.LinkBoxDatabase
@@ -55,6 +57,14 @@ class AppContainer(context: Context) {
     val backupManager = BackupManager(appContext, database)
 
     val restoreManager = RestoreManager(appContext, database)
+
+    /** v1.4：浏览器书签导入与 Markdown 导出。 */
+    val bookmarkImportManager = BookmarkImportManager(appContext, linkRepository)
+
+    val markdownExportManager = MarkdownExportManager(appContext, linkRepository)
+
+    /** v1.4：可选 AI 摘要。 */
+    val aiSummaryService = com.linkbox.network.AiSummaryService()
 
     val clipboardReader = ClipboardReader(appContext)
 
