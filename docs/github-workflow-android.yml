@@ -1,0 +1,37 @@
+# 可选：把本文件复制到 .github/workflows/android.yml 即可启用 GitHub Actions 构建。
+# 注意：推送 workflow 文件需要 token 具备 workflow 权限（本次提交未附带）。
+name: Android CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: linkbox-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
