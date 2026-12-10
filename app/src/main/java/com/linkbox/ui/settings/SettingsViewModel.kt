@@ -68,6 +68,16 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { settingsRepository.setShowCover(value) }
     }
 
+    /** v1.2：保存链接后自动抓取正文。 */
+    fun setAutoOfflineArticle(value: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoOfflineArticle(value) }
+    }
+
+    /** v1.2：阅读字号倍率。 */
+    fun setReaderFontScale(scale: Float) {
+        viewModelScope.launch { settingsRepository.setReaderFontScale(scale) }
+    }
+
     fun setClipboardEnabled(value: Boolean) {
         viewModelScope.launch { settingsRepository.setClipboardEnabled(value) }
     }

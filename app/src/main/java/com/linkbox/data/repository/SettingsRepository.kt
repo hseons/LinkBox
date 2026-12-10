@@ -33,6 +33,13 @@ class SettingsRepository(private val settingsDao: SettingsDao) {
     suspend fun setAutoClipboardEnabled(enabled: Boolean) =
         update { it.copy(autoClipboardEnabled = enabled) }
 
+    /** v1.2：保存链接后自动抓取正文。 */
+    suspend fun setAutoOfflineArticle(enabled: Boolean) = update { it.copy(autoOfflineArticle = enabled) }
+
+    /** v1.2：阅读页字号倍率。 */
+    suspend fun setReaderFontScale(scale: Float) =
+        update { it.copy(readerFontScale = scale.coerceIn(0.85f, 1.6f)) }
+
     private suspend fun update(transform: (AppSettingsEntity) -> AppSettingsEntity) {
         val current = current()
         settingsDao.upsert(transform(current).copy(id = 1, updatedAt = System.currentTimeMillis()))

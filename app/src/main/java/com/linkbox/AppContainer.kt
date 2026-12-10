@@ -4,6 +4,7 @@ import android.content.Context
 import com.linkbox.data.backup.BackupManager
 import com.linkbox.data.backup.RestoreManager
 import com.linkbox.data.local.database.LinkBoxDatabase
+import com.linkbox.data.repository.ArticleRepository
 import com.linkbox.data.repository.CategoryRepository
 import com.linkbox.data.repository.LinkRepository
 import com.linkbox.data.repository.SearchHistoryRepository
@@ -32,6 +33,12 @@ class AppContainer(context: Context) {
     val linkRepository = LinkRepository(
         database = database,
         categoryRepository = categoryRepository
+    )
+
+    /** 离线正文（v1.2）。 */
+    val articleRepository = ArticleRepository(
+        articleDao = database.articleDao(),
+        linkDao = database.linkDao()
     )
 
     val backupManager = BackupManager(appContext, database)

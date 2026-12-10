@@ -47,7 +47,7 @@ v1.1 复核：`versionCode=2`、`versionName=1.1.0`，`assembleDebug` / `testDeb
 
 ## 3. 单元测试
 
-共 31 个用例，全部通过（`app/build/test-results/testDebugUnitTest/`）。
+共 37 个用例，全部通过（`app/build/test-results/testDebugUnitTest/`）。
 
 | 测试类 | 覆盖内容 | 用例数 |
 | --- | --- | --- |
@@ -66,3 +66,31 @@ v1.1 复核：`versionCode=2`、`versionName=1.1.0`，`assembleDebug` / `testDeb
 5. 冷启动 / 热启动下重复分享的重复入库行为。
 
 以上属于 PRD 第 8 章要求的人工测试项，代码层面已按规范实现对应逻辑，需要在安装后的真机上逐项确认。
+
+---
+
+## 5. v1.2.0 复核（2026-12-10）
+
+| 项 | 结果 |
+| --- | --- |
+| 版本 | `versionCode = 3`、`versionName = 1.2.0` |
+| 构建 | `assembleDebug` / `assembleRelease` / `testDebugUnitTest` 全部 BUILD SUCCESSFUL |
+| Release APK | 11.12 MB，APK Signature Scheme v2，minSdk 26 |
+| 单元测试 | 37 个全部通过（新增 `ArticleExtractorTest` 6 个） |
+| 数据库 | 版本 2 → 3，`MIGRATION_2_3` 与导出的 `3.json` 逐字一致 |
+
+### 数据库迁移 v2 → v3 校验
+
+- `articles(link_id INTEGER NOT NULL PRIMARY KEY, title TEXT, byline TEXT, site_name TEXT,
+  text TEXT NOT NULL, paragraphs INTEGER NOT NULL, units INTEGER NOT NULL,
+  reading_minutes INTEGER NOT NULL, fetched_at INTEGER NOT NULL, status TEXT NOT NULL)`
+  + 外键 `link_id → links(id) ON DELETE CASCADE`
+- `app_settings.auto_offline_article INTEGER NOT NULL DEFAULT 0`
+- `app_settings.reader_font_scale REAL NOT NULL DEFAULT 1.0`
+
+### v1.2 需要真机验证的项目
+
+1. 不同站点（GitHub / B 站 / 公众号 / 新闻站 / 博客）的正文提取效果与噪声剔除。
+2. 阅读页字号切换后的排版与长文滚动性能。
+3. 正文全文搜索的命中延迟（防抖 220 ms + LIKE 查询）。
+4. 开启「保存正文」后批量保存多条链接的内存与耗时。

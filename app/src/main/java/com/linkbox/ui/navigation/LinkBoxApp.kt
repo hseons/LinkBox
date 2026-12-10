@@ -51,6 +51,7 @@ import com.linkbox.ui.detail.DetailScreen
 import com.linkbox.ui.editor.EditorScreen
 import com.linkbox.ui.favorite.FavoriteScreen
 import com.linkbox.ui.home.HomeScreen
+import com.linkbox.ui.reader.ReaderScreen
 import com.linkbox.ui.search.SearchScreen
 import com.linkbox.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
@@ -65,11 +66,13 @@ object Routes {
     const val EDITOR = "editor?linkId={linkId}"
     const val CATEGORY_DETAIL = "category/{categoryId}?name={name}"
     const val BATCH = "batch?preselectId={preselectId}"
+    const val READER = "reader/{linkId}"
 
     fun detail(id: Long) = "detail/$id"
     fun editor(id: Long? = null) = if (id == null) "editor" else "editor?linkId=$id"
     fun categoryDetail(id: Long, name: String) = "category/$id?name=${Uri.encode(name)}"
     fun batch(preselectId: Long? = null) = if (preselectId == null) "batch" else "batch?preselectId=$preselectId"
+    fun reader(linkId: Long) = "reader/$linkId"
 }
 
 private data class TabItem(val route: String, val label: String, val selected: ImageVector, val unselected: ImageVector)
@@ -201,7 +204,8 @@ fun LinkBoxApp() {
                     linkId = linkId,
                     onBack = { navController.popBackStack() },
                     onEdit = { navController.navigate(Routes.editor(it)) },
-                    onDeleted = { }
+                    onDeleted = { },
+                    onOpenReader = { navController.navigate(Routes.reader(it)) }
                 )
             }
             composable(
@@ -240,6 +244,16 @@ fun LinkBoxApp() {
                     categoryName = Uri.decode(name),
                     onBack = { navController.popBackStack() },
                     onOpenDetail = { navController.navigate(Routes.detail(it)) }
+                )
+            }
+            composable(
+                route = Routes.READER,
+                arguments = listOf(navArgument("linkId") { type = NavType.LongType })
+            ) { entry ->
+                val linkId = entry.arguments?.getLong("linkId") ?: return@composable
+                ReaderScreen(
+                    linkId = linkId,
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(

@@ -121,6 +121,12 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
             ids.drop(FOREGROUND_PARSE_LIMIT).forEach { id ->
                 MetadataWorker.enqueue(container.appContext, id)
             }
+            // v1.2：开了「保存正文」时顺手抓一次，失败也不影响收藏
+            if (container.settingsRepository.current().autoOfflineArticle) {
+                ids.take(ARTICLE_PREFETCH_LIMIT).forEach { id ->
+                    container.articleRepository.fetchAndSave(id)
+                }
+            }
         }
     }
 
@@ -148,5 +154,6 @@ class AppViewModel(private val container: AppContainer) : ViewModel() {
 
     private companion object {
         const val FOREGROUND_PARSE_LIMIT = 5
+        const val ARTICLE_PREFETCH_LIMIT = 3
     }
 }

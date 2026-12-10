@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
@@ -79,10 +80,12 @@ fun DetailScreen(
     onBack: () -> Unit,
     onEdit: (Long) -> Unit,
     onDeleted: () -> Unit,
+    onOpenReader: (Long) -> Unit,
     viewModel: DetailViewModel = containerViewModel { DetailViewModel(it, linkId) }
 ) {
     val item by viewModel.item.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val article by viewModel.article.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -219,6 +222,22 @@ fun DetailScreen(
                     label = "重新解析",
                     onClick = { viewModel.refreshMetadata() }
                 )
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ActionPill(
+                    icon = Icons.Filled.MenuBook,
+                    label = if (article == null) "离线阅读" else "离线阅读 · 已存",
+                    onClick = { onOpenReader(link.id) }
+                )
+                if (article != null) {
+                    Text(
+                        text = "${article?.readingMinutes ?: 1} 分钟 · ${article?.paragraphs ?: 0} 段",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 10.dp)
+                    )
+                }
             }
 
             if (link.metadataStatus == MetadataStatus.FAILED.name) {

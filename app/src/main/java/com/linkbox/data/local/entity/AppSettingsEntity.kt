@@ -15,6 +15,10 @@ data class AppSettingsEntity(
     /** v1.1：应用在前台时自动读取剪贴板并给出保存建议。 */
     @ColumnInfo(name = "auto_clipboard_enabled", defaultValue = "0") val autoClipboardEnabled: Boolean = false,
     @ColumnInfo(name = "show_cover") val showCover: Boolean = true,
+    /** v1.2：保存链接后是否自动抓取正文用于离线阅读。 */
+    @ColumnInfo(name = "auto_offline_article", defaultValue = "0") val autoOfflineArticle: Boolean = false,
+    /** v1.2：阅读页字号倍率。 */
+    @ColumnInfo(name = "reader_font_scale", defaultValue = "1.0") val readerFontScale: Float = 1.0f,
     @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
 )
 

@@ -150,6 +150,26 @@ fun SettingsScreen(
                 )
             }
 
+            SettingsGroup("离线阅读") {
+                SwitchRow(
+                    title = "保存正文",
+                    subtitle = "保存链接时顺带抓取正文，没网也能读（失败不影响收藏）",
+                    checked = state.settings.autoOfflineArticle,
+                    onCheckedChange = { viewModel.setAutoOfflineArticle(it) }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("阅读字号", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0.9f to "小", 1.0f to "标准", 1.2f to "大", 1.4f to "特大").forEach { (scale, label) ->
+                        FilterChip(
+                            selected = kotlin.math.abs(state.settings.readerFontScale - scale) < 0.05f,
+                            onClick = { viewModel.setReaderFontScale(scale) },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+            }
+
             SettingsGroup("数据") {
                 ClickRow(
                     title = "导出备份",

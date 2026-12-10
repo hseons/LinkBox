@@ -3,6 +3,7 @@ package com.linkbox.ui.detail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.linkbox.AppContainer
+import com.linkbox.data.local.entity.ArticleEntity
 import com.linkbox.data.local.entity.CategoryEntity
 import com.linkbox.data.local.entity.TagEntity
 import com.linkbox.domain.model.LinkWithMeta
@@ -32,6 +33,10 @@ class DetailViewModel(
 
     val categories: StateFlow<List<CategoryEntity>> = container.categoryRepository.categories
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** v1.2：是否已有离线正文。 */
+    val article: StateFlow<ArticleEntity?> = container.articleRepository.observe(linkId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun markOpened() {
         viewModelScope.launch { repository.markOpened(linkId) }

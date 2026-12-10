@@ -10,7 +10,7 @@ months later by a single keyword. No account, no cloud, no tracking.
 ![kotlin](https://img.shields.io/badge/Kotlin-1.9.24-7F52FF?logo=kotlin&logoColor=white)
 ![compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4)
 ![room](https://img.shields.io/badge/Room-SQLite-003B57)
-![version](https://img.shields.io/badge/version-1.1.0-black)
+![version](https://img.shields.io/badge/version-1.2.0-black)
 ![license](https://img.shields.io/badge/license-MIT-green)
 
 ---
@@ -58,9 +58,9 @@ LinkBox 只做一件事：**把「看到一个好东西」和「几个月后还�
 - **不是一次成型。** 中间真实失败过：aapt2 官方只有 x86_64 版本，在手机 aarch64 上跑不起来，
   于是换成 Termux 的 arm64 aapt2 并用 `aapt2FromMavenOverride` 覆盖；JDK 21 是精简版缺 `jlink`，
   于是切到完整的 JDK 17。这些坑都写进了 `docs/VERIFICATION.md`。
-- **测试是真的跑过的。** 31 个 JVM 单元测试覆盖 URL 去重、分享文本解析、分类评分、
-  备份 JSON 往返与非法文件拒绝、筛选排序，全部通过。
-- **迁移是核过的。** v1→v2 的 `MIGRATION_1_2` 与 Room 导出的 `2.json` 逐字比对一致。
+- **测试是真的跑过的。** 37 个 JVM 单元测试覆盖 URL 去重、分享文本解析、分类评分、
+  备份 JSON 往返与非法文件拒绝、筛选排序、正文提取，全部通过。
+- **迁移是核过的。** v1→v2、v2→v3 两段 `Migration` 与 Room 导出的 schema 逐字比对一致。
 
 换句话说：PRD 是蓝图，dsh go 是那个真的把楼盖起来、还自己验了水电的施工队。
 如果你也想在手机上从零做出一个能装的 App，这个仓库可以当作一个完整样本。
@@ -78,7 +78,8 @@ LinkBox 只做一件事：**把「看到一个好东西」和「几个月后还�
 | **解析** | `og:title` → `twitter:title` → `<title>` 三级回退；描述、封面、站点名、favicon 各自独立提取；只处理 HTML，响应体上限 3 MB |
 | **分类** | 本地评分规则引擎（域名 60 / 标题关键词 25 / 描述关键词 15，≥60 自动归类），6 个默认分类，可自定义名称/图标/颜色；手动改过分类后自动规则不再覆盖 |
 | **管理** | 星标、稍后阅读、已读、备注、标签（多对多）、分类、批量操作（收藏 / 稍后读 / 已读 / 移动分类 / 打标签 / 删除）、删除 5 秒撤销 |
-| **找回** | 标题 / 描述 / URL / 域名 / 站点名 / 备注 / 标签 / 分类名全字段搜索；分类、标签、收藏、已读、时间范围（今天 / 7 天 / 30 天）筛选；四种排序；搜索历史去重落库 |
+| **离线** | 正文提取（readability 精简版：剔除导航/广告/评论，按打分选容器，保留段落）、阅读页可调字号、正文参与全文搜索、可设自动保存 |
+| **找回** | 标题 / 描述 / URL / 域名 / 站点名 / 备注 / 标签 / 分类名 + **离线正文** 全字段搜索；分类、标签、收藏、已读、时间范围（今天 / 7 天 / 30 天）筛选；四种排序；搜索历史去重落库 |
 | **数据** | `.linkbox` 备份（带版本号的 JSON）、合并恢复、完整恢复、事务回滚、重复 URL 跳过、SAF 选文件不申请存储权限 |
 | **界面** | Material 3、暖中性色板、浅色 / 深色 / 跟随系统、标准卡片与紧凑列表两种密度、骨架屏、四类空状态、封面开关 |
 
@@ -170,18 +171,20 @@ app/src/main/java/com/linkbox/
 ├── data/
 │   ├── local/entity/        Link / Category / Tag / LinkTag / AppSettings / SearchHistory
 │   ├── local/database/      DAO、LinkBoxDatabase（含 MIGRATION_1_2）
-│   ├── repository/          LinkRepository、CategoryRepository、SettingsRepository、SearchHistoryRepository
+│   ├── repository/          LinkRepository、CategoryRepository、SettingsRepository、
+│   │                        SearchHistoryRepository、ArticleRepository
 │   └── backup/              BackupJson（格式）、BackupManager（导出）、RestoreManager（事务恢复）
 ├── domain/
 │   ├── model/               LinkWithMeta、LinkFilter、TimeRange、AddLinkOutcome
 │   ├── category/            AutoCategoryEngine（评分规则）、DefaultCategories
 │   └── usecase/             UrlExtractor（从分享文本里抠链接）
-├── network/                 UrlValidator、UrlNormalizer、NetworkClient、WebMetadataExtractor
+├── network/                 UrlValidator、UrlNormalizer、NetworkClient、SafeHtmlFetcher、
+│                            WebMetadataExtractor、ArticleExtractor
 ├── receiver/                ShareIntentParser、ClipboardReader、ClipboardMonitor、ClipboardBridge
 ├── tile/                    ClipboardTileService（快捷设置磁贴）
 ├── worker/                  MetadataWorker
 ├── ui/                      theme / navigation / components / home / category / favorite /
-│                            search / detail / editor / settings / batch / common
+│                            search / detail / reader / editor / settings / batch / common
 ├── AppContainer.kt          手写依赖容器
 ├── LinkBoxApplication.kt    冷/热启动分享入口
 └── MainActivity.kt          剪贴板上报、窗口焦点处理
@@ -195,7 +198,7 @@ docs/                            CHANGELOG、VERIFICATION（构建与测试记�
 
 ## 数据模型
 
-`linkbox.db`，WAL，`version = 2`。
+`linkbox.db`，WAL，`version = 3`。
 
 | 表 | 关键字段 | 说明 |
 | --- | --- | --- |
@@ -205,10 +208,14 @@ docs/                            CHANGELOG、VERIFICATION（构建与测试记�
 | `link_tags` | 复合主键 `(link_id, tag_id)`，FK CASCADE | 多对多 |
 | `app_settings` | 主题、排序、列表密度、剪贴板开关、自动识别开关、封面开关 | 单行设置表（`id = 1`） |
 | `search_history` | `keyword`（NOCASE 唯一）、`created_at` | v1.1 新增，最多 20 条 |
+| `articles` | 主键 `link_id`（FK CASCADE）、`title`、`byline`、`site_name`、`text`、`paragraphs`、`units`、`reading_minutes`、`fetched_at`、`status` | v1.2 新增，一条链接一份纯文本正文，随链接级联删除 |
 
 迁移策略：**只加不删，必须写 Migration，禁止 `fallbackToDestructiveMigration()`。**
-v1 → v2 的 `MIGRATION_1_2` 加了 `app_settings.auto_clipboard_enabled` 列和 `search_history` 表，
-已与导出的 `2.json` 逐字核对。
+
+- `MIGRATION_1_2`：新增 `app_settings.auto_clipboard_enabled` 列与 `search_history` 表。
+- `MIGRATION_2_3`：新增 `articles` 表与 `app_settings.auto_offline_article` / `reader_font_scale` 两列。
+
+两段迁移都与 Room 导出的 `2.json` / `3.json` 逐字核对一致。
 
 ---
 
@@ -225,6 +232,15 @@ App 会请求用户提供的任意网址，因此在抓取前逐项校验：
 - 备份文件读取同样限大小并做格式/版本/必填字段校验，恢复全程事务，失败回滚。
 
 ---
+
+## 下载
+
+- **直接装**：仓库里的 [`dist/LinkBox-1.2.0-release.apk`](dist/LinkBox-1.2.0-release.apk)（v2 签名，minSdk 26）。
+- **Release 页**：<https://github.com/hseons/LinkBox/releases> 下有对应版本的 APK 附件。
+- 想自己构建看下一节。
+
+> 说明：仓库内的 APK 用的是本机 debug keystore 签名，便于直接安装体验；
+> 正式分发请换成自己的 keystore 重新签名。
 
 ## 构建与安装
 
@@ -250,7 +266,7 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 
 ## 测试
 
-`app/src/test/java/com/linkbox/` 下 31 个 JVM 单元测试：
+`app/src/test/java/com/linkbox/` 下 37 个 JVM 单元测试：
 
 | 测试类 | 覆盖 |
 | --- | --- |
@@ -258,7 +274,7 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 | `UrlExtractorTest` | 分享文本抠链接、多链接顺序、中文标点裁剪、去重、无链接 |
 | `AutoCategoryEngineTest` | 域名命中、视频站、关键词加权、未知域名、子域名 |
 | `BackupJsonTest` | 导出导入往返、空字段、非 LinkBox 文件、版本过高、缺字段、非法 JSON |
-| `LinkQueryTest` | 标题 / 域名 / 标签搜索、收藏筛选、未读筛选、时间范围、排序 |
+| `ArticleExtractorTest` | 正文段落提取、剔除导航/广告/评论/脚本、标题回退、正文过短返回 null、阅读时间 |
 
 需要真机人工验证的部分（PRD 第 8 章）：分享面板兼容性、真实站点解析成功率、
 SAF 备份恢复流程、深色模式视觉、冷热启动重复分享。
@@ -267,12 +283,14 @@ SAF 备份恢复流程、深色模式视觉、冷热启动重复分享。
 
 ## 已知限制
 
-1. **只做元数据，不做正文。** 依赖 JavaScript 渲染的站点（部分 SPA）只能拿到空壳，标题会回落成域名。
+1. **正文依赖服务端 HTML。** 依赖 JavaScript 渲染的站点（部分 SPA）拿不到正文，标题也可能回落成域名；
+   正文只保存纯文本，不保存图片与排版。
 2. **后台读不了剪贴板。** Android 10+ 平台限制，见上文；用磁贴补足「任意界面一键保存」。
 3. **分享来源包名拿不到。** Android 不向接收方暴露分享方 package，`source_app` 多数为空。
 4. **封面只有 URL。** 图片走 Coil 缓存，不进备份，恢复后会重新加载。
 5. **分类规则是硬编码表。** 暂不支持用户自定义规则（v1.3 计划）。
-6. **没有同步。** 换机靠 `.linkbox` 备份手动搬运。
+6. **正文不进备份。** `.linkbox` 只含链接、分类、标签；恢复后正文需要重新抓取（避免备份文件暴涨）。
+7. **没有同步。** 换机靠 `.linkbox` 备份手动搬运。
 
 ---
 
@@ -282,8 +300,8 @@ SAF 备份恢复流程、深色模式视觉、冷热启动重复分享。
 | --- | --- |
 | v1.0 ✅ | 分享接收、网页解析、自动分类、搜索、备份恢复 |
 | v1.1 ✅ | 前台自动识别剪贴板、快捷设置磁贴、增强搜索、批量管理升级 |
-| v1.2 | 网页正文提取与离线阅读、封面本地缓存 |
-| v1.3 | 自定义分类规则、可选 AI 摘要 |
+| v1.2 ✅ | 网页正文提取、离线阅读、正文全文搜索 |
+| v1.3 | 封面本地缓存、自定义分类规则、可选 AI 摘要 |
 | v2.0 | 可选云同步、多设备（均需用户显式开启） |
 
 ---
