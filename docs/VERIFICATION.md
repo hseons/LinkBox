@@ -94,3 +94,15 @@ v1.1 复核：`versionCode=2`、`versionName=1.1.0`，`assembleDebug` / `testDeb
 2. 阅读页字号切换后的排版与长文滚动性能。
 3. 正文全文搜索的命中延迟（防抖 220 ms + LIKE 查询）。
 4. 开启「保存正文」后批量保存多条链接的内存与耗时。
+
+---
+
+## 6. v1.4.1 复核（版本信息修复）
+
+| 项 | 结果 |
+| --- | --- |
+| 版本 | `versionCode = 6`、`versionName = 1.4.1` |
+| 版本来源 | UI 读 `BuildConfig.VERSION_NAME` / `VERSION_CODE`，不再硬编码 |
+| 更新日志 | `docs/CHANGELOG.md` 经 Gradle `Copy` 任务进 assets，APK 内只有 `assets/CHANGELOG.md` |
+| 项目地址 | `BuildConfig.GITHUB_REPO_URL` / `GITHUB_RELEASES_URL` / `GITHUB_ISSUES_URL` |
+| 校验 | `aapt2 dump badging` 显示 versionName=1.4.1；`unzip -l` 确认 assets 只有 CHANGELOG.md |

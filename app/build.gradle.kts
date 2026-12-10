@@ -12,8 +12,13 @@ android {
         applicationId = "com.linkbox"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.4.1"
+
+        // 版本与项目地址只在这里定义，UI 一律读 BuildConfig，禁止硬编码。
+        buildConfigField("String", "GITHUB_REPO_URL", "\"https://github.com/hseons/LinkBox\"")
+        buildConfigField("String", "GITHUB_RELEASES_URL", "\"https://github.com/hseons/LinkBox/releases\"")
+        buildConfigField("String", "GITHUB_ISSUES_URL", "\"https://github.com/hseons/LinkBox/issues\"")
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -48,8 +53,16 @@ android {
         jvmTarget = "17"
         freeCompilerArgs = freeCompilerArgs + "-opt-in=kotlin.RequiresOptIn"
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+
+    // 更新日志直接打包仓库的 docs/CHANGELOG.md，发版只改一个文件。
+    // 只把 docs/CHANGELOG.md 复制一份进 assets，开发文档不进 APK
+    val changelogAssetsDir = layout.buildDirectory.dir("generated/changelogAssets")
+    sourceSets.getByName("main").assets.srcDir(changelogAssetsDir)
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/DEPENDENCIES")
     }
@@ -96,3 +109,11 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
 }
+
+/** 把仓库里的 docs/CHANGELOG.md 复制进 assets，作为应用内更新日志的唯一来源。 */
+val copyChangelogToAssets by tasks.registering(Copy::class) {
+    from(rootProject.file("docs/CHANGELOG.md"))
+    into(layout.buildDirectory.dir("generated/changelogAssets"))
+}
+
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(copyChangelogToAssets) }

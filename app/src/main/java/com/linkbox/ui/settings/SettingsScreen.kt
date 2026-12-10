@@ -1,5 +1,9 @@
 package com.linkbox.ui.settings
 
+import androidx.compose.foundation.layout.heightIn
+import com.linkbox.ui.common.ExternalActions
+import com.linkbox.BuildConfig
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -53,6 +57,7 @@ fun SettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pendingRestore by viewModel.pendingRestore.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
     var showPrivacy by remember { mutableStateOf(false) }
     var showChangelog by remember { mutableStateOf(false) }
     var showAiConfig by remember { mutableStateOf(false) }
@@ -272,10 +277,6 @@ fun SettingsScreen(
             }
 
             SettingsGroup("关于") {
-                ClickRow(title = "隐私说明", subtitle = "数据只存在这台手机里") { showPrivacy = true }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                ClickRow(title = "更新日志", subtitle = "v1.1 新增自动识别剪贴板与增强搜索") { showChangelog = true }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -284,11 +285,33 @@ fun SettingsScreen(
                 ) {
                     Text("版本", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        text = "1.1.0",
+                        text = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ClickRow(
+                    title = "更新日志",
+                    subtitle = "与仓库 docs/CHANGELOG.md 同步，当前 ${BuildConfig.VERSION_NAME}"
+                ) { showChangelog = true }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ClickRow(
+                    title = "项目主页",
+                    subtitle = BuildConfig.GITHUB_REPO_URL
+                ) { ExternalActions.openUrl(context, BuildConfig.GITHUB_REPO_URL) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ClickRow(
+                    title = "检查更新",
+                    subtitle = "在 GitHub Releases 查看最新版本"
+                ) { ExternalActions.openUrl(context, BuildConfig.GITHUB_RELEASES_URL) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ClickRow(
+                    title = "反馈问题",
+                    subtitle = "GitHub Issues"
+                ) { ExternalActions.openUrl(context, BuildConfig.GITHUB_ISSUES_URL) }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                ClickRow(title = "隐私说明", subtitle = "数据只存在这台手机里") { showPrivacy = true }
             }
             Spacer(Modifier.height(32.dp))
             Text(
@@ -376,23 +399,28 @@ fun SettingsScreen(
     }
 
     if (showChangelog) {
+        val changelog = remember { loadChangelog(context) }
         AlertDialog(
             onDismissRequest = { showChangelog = false },
             title = { Text("更新日志") },
             text = {
-                Text(
-                    "v1.1.0\n" +
-                        "· 新增：前台自动识别剪贴板，打开应用即可一键保存剪贴板链接\n" +
-                        "· 新增：下拉快捷设置磁贴「保存剪贴板链接」\n" +
-                        "· 新增：搜索支持按标签、时间范围筛选，排序可切换\n" +
-                        "· 新增：批量管理支持按状态筛选、加入稍后阅读、批量打标签\n" +
-                        "· 优化：搜索历史改为数据库存储，可单条删除\n" +
-                        "· 修复：长按卡片直接进入批量管理\n\n" +
-                        "v1.0.0\n" +
-                        "· 首个版本：分享接收、网页解析、自动分类、搜索、备份恢复"
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(text = changelog, style = MaterialTheme.typography.bodySmall)
+                }
             },
-            confirmButton = { TextButton(onClick = { showChangelog = false }) { Text("知道了") } }
+            confirmButton = {
+                Row {
+                    TextButton(onClick = {
+                        ExternalActions.openUrl(context, BuildConfig.GITHUB_RELEASES_URL)
+                    }) { Text("查看发布页") }
+                    TextButton(onClick = { showChangelog = false }) { Text("知道了") }
+                }
+            }
         )
     }
 
@@ -485,3 +513,9 @@ private fun ClickRow(title: String, subtitle: String, onClick: () -> Unit) {
         )
     }
 }
+
+/** 更新日志随 APK 打包（来源：仓库 docs/CHANGELOG.md），发版时只改那一个文件。 */
+private fun loadChangelog(context: android.content.Context): String =
+    runCatching {
+        context.assets.open("CHANGELOG.md").bufferedReader().use { it.readText() }
+    }.getOrDefault("更新日志读取失败，可到 ${BuildConfig.GITHUB_RELEASES_URL} 查看。")

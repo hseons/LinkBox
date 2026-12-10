@@ -1,5 +1,16 @@
 # LinkBox 更新日志
 
+## v1.4.1
+
+### 修复
+
+- **应用内版本号一直是 1.1.0**：版本信息之前是 UI 里写死的字符串，从未跟随构建更新。
+  现在统一读 `BuildConfig.VERSION_NAME` / `VERSION_CODE`，设置页显示的是真实构建版本。
+- **更新日志写死在代码里**：之前「更新日志」弹窗是硬编码的 v1.1 文案。现在直接把仓库的
+  `docs/CHANGELOG.md` 打包进 APK（assets），弹窗读取这个文件，发版只需改一处。
+- **缺少项目地址**：设置页新增「项目主页 / 检查更新 / 反馈问题」三个入口，
+  地址来自 `BuildConfig.GITHUB_REPO_URL` / `GITHUB_RELEASES_URL` / `GITHUB_ISSUES_URL`。
+
 ## v1.4.0
 
 ### 新增

@@ -234,6 +234,14 @@ App 会请求用户提供的任意网址，因此在抓取前逐项校验：
 
 ---
 
+## 项目地址
+
+- 仓库：<https://github.com/hseons/LinkBox>
+- 发布页：<https://github.com/hseons/LinkBox/releases>
+- 反馈：<https://github.com/hseons/LinkBox/issues>
+
+应用内「设置 → 关于」也提供这三个入口，地址来自 `BuildConfig`，不需要在 UI 里手写。
+
 ## 下载
 
 - **直接装**：仓库里的 [`dist/LinkBox-1.2.0-release.apk`](dist/LinkBox-1.2.0-release.apk)（v2 签名，minSdk 26）。
