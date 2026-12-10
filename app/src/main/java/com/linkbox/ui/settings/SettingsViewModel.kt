@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -25,6 +26,8 @@ data class SettingsUiState(
     val linkCount: Int = 0,
     val categoryCount: Int = 0,
     val tagCount: Int = 0,
+    val coverCacheCount: Int = 0,
+    val coverCacheBytes: Long = 0L,
     val busy: Boolean = false
 )
 
@@ -39,6 +42,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val messages: SharedFlow<SnackMessage> = _messages.asSharedFlow()
 
     private val busyState = MutableStateFlow(false)
+    private val coverStats = MutableStateFlow(0 to 0L)
     val pendingRestore = MutableStateFlow<PendingRestore?>(null)
 
     val state: StateFlow<SettingsUiState> = combine(
@@ -53,6 +57,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
             categoryCount = categories.size,
             tagCount = tags.size
         )
+    }.combine(coverStats) { state, stats ->
+        state.copy(coverCacheCount = stats.first, coverCacheBytes = stats.second)
     }.combine(busyState) { state, busy -> state.copy(busy = busy) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -85,6 +91,38 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     /** v1.1：前台自动识别剪贴板。 */
     fun setAutoClipboardEnabled(value: Boolean) {
         viewModelScope.launch { settingsRepository.setAutoClipboardEnabled(value) }
+    }
+
+    /** v1.3：保存链接后自动缓存封面。 */
+    fun setAutoCover(value: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoCover(value) }
+    }
+
+    /** 刷新封面缓存统计（进入设置页时调用）。 */
+    fun refreshCoverStats() {
+        viewModelScope.launch {
+            val count = container.linkRepository.links.firstOrNull()
+                ?.count { !it.link.coverPath.isNullOrBlank() } ?: 0
+            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                container.coverStorage.totalBytes()
+            }
+            coverStats.value = count to bytes
+        }
+    }
+
+    fun clearCoverCache() {
+        viewModelScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                container.coverStorage.clearAll()
+            }
+            container.linkRepository.links.firstOrNull()?.forEach { item ->
+                if (!item.link.coverPath.isNullOrBlank()) {
+                    container.linkRepository.clearCoverCache(item.link.id)
+                }
+            }
+            coverStats.value = 0 to 0L
+            _messages.tryEmit(SnackMessage("封面缓存已清理"))
+        }
     }
 
     fun suggestedBackupName(): String = container.backupManager.suggestedFileName()

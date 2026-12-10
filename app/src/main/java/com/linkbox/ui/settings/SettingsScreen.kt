@@ -46,6 +46,7 @@ import com.linkbox.ui.common.showLinkMessage
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    onOpenRules: () -> Unit,
     viewModel: SettingsViewModel = containerViewModel { SettingsViewModel(it) }
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -65,6 +66,7 @@ fun SettingsScreen(
     LaunchedEffect(Unit) {
         viewModel.messages.collect { snackbarHostState.showLinkMessage(it) }
     }
+    LaunchedEffect(Unit) { viewModel.refreshCoverStats() }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -129,6 +131,13 @@ fun SettingsScreen(
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SwitchRow(
+                    title = "封面缓存到本地",
+                    subtitle = "保存链接时下载封面，离线也能看到（单张上限 4MB）",
+                    checked = state.settings.autoCover,
+                    onCheckedChange = { viewModel.setAutoCover(it) }
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(
                     title = "剪贴板识别入口",
                     subtitle = "首页的「识别剪贴板」按钮，只有你点击时才读取",
                     checked = state.settings.clipboardEnabled,
@@ -148,6 +157,30 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp)
                 )
+            }
+
+            SettingsGroup("分类") {
+                ClickRow(
+                    title = "自定义分类规则",
+                    subtitle = "按域名或关键词自动归类，优先于内置规则"
+                ) { onOpenRules() }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("封面缓存", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = "${state.coverCacheCount} 张 · ${state.coverCacheBytes / 1024} KB",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(onClick = { viewModel.clearCoverCache() }) { Text("清理") }
+                }
             }
 
             SettingsGroup("离线阅读") {

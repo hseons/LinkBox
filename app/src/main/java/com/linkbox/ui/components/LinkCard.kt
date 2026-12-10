@@ -66,12 +66,10 @@ fun LinkCard(
         color = surfaceColor,
         shape = MaterialTheme.shapes.medium
     ) {
-        if (density == ListDensity.STANDARD && showCover && !item.link.imageUrl.isNullOrBlank()) {
+        if (density == ListDensity.STANDARD && showCover && coverModelOf(item.link) != null) {
             Column {
-                AsyncImage(
-                    model = item.link.imageUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                CoverImage(
+                    link = item.link,
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
@@ -100,11 +98,9 @@ private fun LinkThumbnail(item: LinkWithMeta) {
     val modifier = Modifier
         .size(56.dp)
         .clip(RoundedCornerShape(12.dp))
-    if (!item.link.imageUrl.isNullOrBlank()) {
-        AsyncImage(
-            model = item.link.imageUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
+    if (coverModelOf(item.link) != null) {
+        CoverImage(
+            link = item.link,
             modifier = modifier.background(MaterialTheme.colorScheme.outlineVariant)
         )
     } else {

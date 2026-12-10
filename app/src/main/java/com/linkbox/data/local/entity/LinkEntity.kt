@@ -46,7 +46,9 @@ data class LinkEntity(
     @ColumnInfo(name = "last_opened_at") val lastOpenedAt: Long? = null,
     @ColumnInfo(name = "metadata_status") val metadataStatus: String = MetadataStatus.PENDING.name,
     /** 用户手动改过分类后置为 true，自动分类不再覆盖。 */
-    @ColumnInfo(name = "category_locked") val categoryLocked: Boolean = false
+    @ColumnInfo(name = "category_locked") val categoryLocked: Boolean = false,
+    /** v1.3：本地封面文件路径，为空时回落到 imageUrl。 */
+    @ColumnInfo(name = "cover_path") val coverPath: String? = null
 ) {
     /** 列表中展示的标题，标题为空时回落域名，绝不展示空行。 */
     val displayTitle: String

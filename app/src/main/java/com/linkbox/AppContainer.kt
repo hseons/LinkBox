@@ -3,9 +3,11 @@ package com.linkbox
 import android.content.Context
 import com.linkbox.data.backup.BackupManager
 import com.linkbox.data.backup.RestoreManager
+import com.linkbox.data.local.CoverStorage
 import com.linkbox.data.local.database.LinkBoxDatabase
 import com.linkbox.data.repository.ArticleRepository
 import com.linkbox.data.repository.CategoryRepository
+import com.linkbox.data.repository.CategoryRuleRepository
 import com.linkbox.data.repository.LinkRepository
 import com.linkbox.data.repository.SearchHistoryRepository
 import com.linkbox.data.repository.SettingsRepository
@@ -30,9 +32,18 @@ class AppContainer(context: Context) {
         tagDao = database.tagDao()
     )
 
+    val coverStorage = CoverStorage(appContext)
+
     val linkRepository = LinkRepository(
         database = database,
-        categoryRepository = categoryRepository
+        categoryRepository = categoryRepository,
+        coverStorage = coverStorage
+    )
+
+    val categoryRuleRepository = CategoryRuleRepository(
+        ruleDao = database.categoryRuleDao(),
+        categoryDao = database.categoryDao(),
+        linkRepository = linkRepository
     )
 
     /** 离线正文（v1.2）。 */

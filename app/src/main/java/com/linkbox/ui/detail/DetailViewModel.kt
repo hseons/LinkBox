@@ -86,6 +86,14 @@ class DetailViewModel(
         viewModelScope.launch { repository.removeTagFromLink(linkId, tag.id) }
     }
 
+    /** v1.3：把封面缓存到本地。 */
+    fun cacheCover() {
+        viewModelScope.launch {
+            val ok = repository.cacheCover(linkId)
+            _messages.tryEmit(SnackMessage(if (ok) "封面已缓存到本地" else "封面缓存失败，稍后再试"))
+        }
+    }
+
     fun refreshMetadata() {
         viewModelScope.launch {
             when (val result = repository.refreshMetadata(linkId)) {

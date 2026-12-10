@@ -28,8 +28,8 @@ interface ArticleDao {
     @Query("SELECT COUNT(*) FROM articles")
     suspend fun count(): Int
 
-    /** 全文搜索：正文里命中的链接 id。 */
-    @Query("SELECT link_id FROM articles WHERE text LIKE '%' || :keyword || '%' LIMIT 300")
+    /** 全文搜索：正文里命中的链接 id。keyword 需由调用方转义 % 与 _。 */
+    @Query("SELECT link_id FROM articles WHERE text LIKE '%' || :keyword || '%' ESCAPE '\\' LIMIT 300")
     suspend fun searchLinkIds(keyword: String): List<Long>
 
     @Query("SELECT * FROM articles")

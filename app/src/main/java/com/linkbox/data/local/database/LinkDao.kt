@@ -65,13 +65,16 @@ interface LinkDao {
     @Query("UPDATE links SET metadata_status = :status, updated_at = :now WHERE id = :id")
     suspend fun setMetadataStatus(id: Long, status: String, now: Long)
 
+    @Query("UPDATE links SET cover_path = :path, updated_at = :now WHERE id = :id")
+    suspend fun setCoverPath(id: Long, path: String?, now: Long)
+
     @Query("DELETE FROM links WHERE id = :id")
     suspend fun deleteById(id: Long)
 
     @Query("DELETE FROM links WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
 
-    @Query("SELECT * FROM links WHERE metadata_status IN ('PENDING', 'FAILED', 'PARTIAL') ORDER BY created_at DESC LIMIT :limit")
+    @Query("SELECT * FROM links WHERE metadata_status IN ('PENDING', 'FAILED') ORDER BY created_at DESC LIMIT :limit")
     suspend fun getLinksNeedingMetadata(limit: Int = 20): List<LinkEntity>
 
     @Query("SELECT * FROM links ORDER BY created_at DESC")

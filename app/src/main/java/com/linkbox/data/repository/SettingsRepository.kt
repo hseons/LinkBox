@@ -36,6 +36,9 @@ class SettingsRepository(private val settingsDao: SettingsDao) {
     /** v1.2：保存链接后自动抓取正文。 */
     suspend fun setAutoOfflineArticle(enabled: Boolean) = update { it.copy(autoOfflineArticle = enabled) }
 
+    /** v1.3：保存链接后把封面缓存到本地。 */
+    suspend fun setAutoCover(enabled: Boolean) = update { it.copy(autoCover = enabled) }
+
     /** v1.2：阅读页字号倍率。 */
     suspend fun setReaderFontScale(scale: Float) =
         update { it.copy(readerFontScale = scale.coerceIn(0.85f, 1.6f)) }

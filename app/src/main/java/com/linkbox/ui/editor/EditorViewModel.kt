@@ -136,12 +136,10 @@ class EditorViewModel(
             _state.value = current.copy(saving = true)
 
             if (editingId != null) {
-                repository.updateFields(
+                repository.updateTitleAndCategory(
                     id = editingId,
                     title = current.title.ifBlank { null },
-                    description = null,
-                    categoryId = current.selectedCategoryId,
-                    note = null
+                    categoryId = current.selectedCategoryId
                 )
                 repository.setTags(editingId, current.tags)
                 _state.value = _state.value.copy(saving = false)

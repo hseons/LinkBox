@@ -40,8 +40,8 @@ class MetadataWorker(
         }
 
         val pending = repository.getLinksNeedingMetadata(limit = 20)
-        pending.forEach { link ->
-            if (isStopped) return@forEach
+        for (link in pending) {
+            if (isStopped) break
             repository.refreshMetadata(link.id)
         }
         return Result.success()

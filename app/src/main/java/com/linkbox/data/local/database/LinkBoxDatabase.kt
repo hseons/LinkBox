@@ -8,6 +8,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.linkbox.data.local.entity.AppSettingsEntity
 import com.linkbox.data.local.entity.ArticleEntity
+import com.linkbox.data.local.entity.CategoryRuleEntity
 import com.linkbox.data.local.entity.CategoryEntity
 import com.linkbox.data.local.entity.LinkEntity
 import com.linkbox.data.local.entity.LinkTagEntity
@@ -15,7 +16,7 @@ import com.linkbox.data.local.entity.SearchHistoryEntity
 import com.linkbox.data.local.entity.TagEntity
 
 /**
- * 数据库版本 3（v1.2）。
+ * 数据库版本 4（v1.3）。
  *
  * 迁移规范：任何字段变化都必须新增 Migration 并提升 version，
  * 禁止使用 fallbackToDestructiveMigration()，避免升级时丢失用户收藏。
@@ -28,9 +29,10 @@ import com.linkbox.data.local.entity.TagEntity
         LinkTagEntity::class,
         AppSettingsEntity::class,
         SearchHistoryEntity::class,
-        ArticleEntity::class
+        ArticleEntity::class,
+        CategoryRuleEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class LinkBoxDatabase : RoomDatabase() {
@@ -46,6 +48,8 @@ abstract class LinkBoxDatabase : RoomDatabase() {
     abstract fun searchHistoryDao(): SearchHistoryDao
 
     abstract fun articleDao(): ArticleDao
+
+    abstract fun categoryRuleDao(): CategoryRuleDao
 
     companion object {
         const val DB_NAME = "linkbox.db"
@@ -97,8 +101,35 @@ abstract class LinkBoxDatabase : RoomDatabase() {
             }
         }
 
-        /** 预留迁移列表：新增版本时在此追加，例如 MIGRATION_3_4。 */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        /** v3 → v4：本地封面路径列、封面自动缓存开关、自定义分类规则表。 */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `links` ADD COLUMN `cover_path` TEXT")
+                db.execSQL(
+                    "ALTER TABLE `app_settings` ADD COLUMN `auto_cover` INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `category_rules` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`category_id` INTEGER NOT NULL, " +
+                        "`domain` TEXT, " +
+                        "`title_keywords` TEXT, " +
+                        "`desc_keywords` TEXT, " +
+                        "`priority` INTEGER NOT NULL, " +
+                        "`enabled` INTEGER NOT NULL, " +
+                        "`created_at` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`category_id`) REFERENCES `categories`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_category_rules_category_id` " +
+                        "ON `category_rules` (`category_id`)"
+                )
+            }
+        }
+
+        /** 预留迁移列表：新增版本时在此追加，例如 MIGRATION_4_5。 */
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         @Volatile
         private var instance: LinkBoxDatabase? = null

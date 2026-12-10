@@ -65,6 +65,11 @@ class ArticleRepository(
     suspend fun searchLinkIds(keyword: String): Set<Long> {
         val trimmed = keyword.trim()
         if (trimmed.length < 2) return emptySet()
-        return runCatching { articleDao.searchLinkIds(trimmed).toSet() }.getOrDefault(emptySet())
+        // 用户输入的 % 和 _ 是 LIKE 通配符，必须转义，否则会命中所有正文
+        val escaped = trimmed
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        return runCatching { articleDao.searchLinkIds(escaped).toSet() }.getOrDefault(emptySet())
     }
 }

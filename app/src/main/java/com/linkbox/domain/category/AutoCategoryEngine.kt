@@ -20,8 +20,18 @@ class AutoCategoryEngine(private val rules: List<CategoryRule> = DEFAULT_RULES) 
 
     data class Result(val categoryName: String, val score: Int, val matchedByDomain: Boolean)
 
-    /** 返回命中的分类名；无法判定时返回 null（由调用方落「其他收藏」）。 */
-    fun classify(host: String, title: String?, description: String?): Result? {
+    /**
+     * 返回命中的分类名；无法判定时返回 null（由调用方落「其他收藏」）。
+     * v1.3 起用户自定义规则优先：只要有用户规则命中，就不再走内置评分。
+     */
+    fun classify(
+        host: String,
+        title: String?,
+        description: String?,
+        userRules: List<com.linkbox.data.local.entity.CategoryRuleEntity> = emptyList(),
+        categoryNames: Map<Long, String> = emptyMap()
+    ): Result? {
+        classifyByUserRules(host, title, description, userRules, categoryNames)?.let { return it }
         val scores = scoreAll(host, title, description)
         val best = scores.maxByOrNull { it.value } ?: return null
         if (best.value < DOMAIN_SCORE) return null
@@ -42,6 +52,40 @@ class AutoCategoryEngine(private val rules: List<CategoryRule> = DEFAULT_RULES) 
         }
     }
 
+    private fun classifyByUserRules(
+        host: String,
+        title: String?,
+        description: String?,
+        userRules: List<com.linkbox.data.local.entity.CategoryRuleEntity>,
+        categoryNames: Map<Long, String>
+    ): Result? {
+        if (userRules.isEmpty()) return null
+        val lowerHost = host.lowercase()
+        val lowerTitle = title.orEmpty().lowercase()
+        val lowerDesc = description.orEmpty().lowercase()
+
+        var best: Result? = null
+        userRules.filter { it.enabled }.forEach { rule ->
+            val name = categoryNames[rule.categoryId] ?: return@forEach
+            var score = 0
+            var byDomain = false
+            val domainHit = rule.domainList().firstOrNull { d ->
+                lowerHost == d || lowerHost.endsWith(".$d")
+            }
+            if (domainHit != null) {
+                score += USER_DOMAIN_SCORE
+                byDomain = true
+            }
+            if (rule.titleKeywordList().any { lowerTitle.contains(it) }) score += USER_TITLE_SCORE
+            if (rule.descKeywordList().any { lowerDesc.contains(it) }) score += USER_DESC_SCORE
+            val previous = best
+            if (score > 0 && (previous == null || score > previous.score)) {
+                best = Result(name, score, byDomain)
+            }
+        }
+        return best
+    }
+
     private fun matchedDomain(host: String, rule: CategoryRule): String? =
         rule.domains.firstOrNull { domain ->
             val d = domain.lowercase()
@@ -49,6 +93,10 @@ class AutoCategoryEngine(private val rules: List<CategoryRule> = DEFAULT_RULES) 
         }
 
     companion object {
+        const val USER_DOMAIN_SCORE = 200
+        const val USER_TITLE_SCORE = 120
+        const val USER_DESC_SCORE = 90
+
         const val DOMAIN_SCORE = 60
         const val TITLE_SCORE = 25
         const val DESCRIPTION_SCORE = 15

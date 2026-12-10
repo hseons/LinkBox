@@ -52,6 +52,7 @@ import com.linkbox.ui.editor.EditorScreen
 import com.linkbox.ui.favorite.FavoriteScreen
 import com.linkbox.ui.home.HomeScreen
 import com.linkbox.ui.reader.ReaderScreen
+import com.linkbox.ui.rules.CategoryRulesScreen
 import com.linkbox.ui.search.SearchScreen
 import com.linkbox.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
@@ -67,6 +68,7 @@ object Routes {
     const val CATEGORY_DETAIL = "category/{categoryId}?name={name}"
     const val BATCH = "batch?preselectId={preselectId}"
     const val READER = "reader/{linkId}"
+    const val RULES = "rules"
 
     fun detail(id: Long) = "detail/$id"
     fun editor(id: Long? = null) = if (id == null) "editor" else "editor?linkId=$id"
@@ -187,7 +189,7 @@ fun LinkBoxApp() {
                 )
             }
             composable(Routes.SETTINGS) {
-                SettingsScreen()
+                SettingsScreen(onOpenRules = { navController.navigate(Routes.RULES) })
             }
             composable(Routes.SEARCH) {
                 SearchScreen(
@@ -245,6 +247,9 @@ fun LinkBoxApp() {
                     onBack = { navController.popBackStack() },
                     onOpenDetail = { navController.navigate(Routes.detail(it)) }
                 )
+            }
+            composable(Routes.RULES) {
+                CategoryRulesScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 route = Routes.READER,

@@ -1,6 +1,7 @@
 package com.linkbox.data.repository
 
 import androidx.room.withTransaction
+import com.linkbox.data.local.CoverStorage
 import com.linkbox.data.local.database.LinkBoxDatabase
 import com.linkbox.data.local.entity.LinkEntity
 import com.linkbox.data.local.entity.LinkTagEntity
@@ -10,6 +11,7 @@ import com.linkbox.domain.category.AutoCategoryEngine
 import com.linkbox.domain.category.DefaultCategories
 import com.linkbox.domain.model.AddLinkOutcome
 import com.linkbox.domain.model.LinkWithMeta
+import com.linkbox.network.CoverFetcher
 import com.linkbox.network.MetadataResult
 import com.linkbox.network.UrlNormalizer
 import com.linkbox.network.UrlValidator
@@ -28,12 +30,15 @@ import kotlinx.coroutines.flow.map
 class LinkRepository(
     private val database: LinkBoxDatabase,
     private val categoryRepository: CategoryRepository,
+    private val coverStorage: CoverStorage,
     private val extractor: WebMetadataExtractor = WebMetadataExtractor(),
-    private val categoryEngine: AutoCategoryEngine = AutoCategoryEngine()
+    private val categoryEngine: AutoCategoryEngine = AutoCategoryEngine(),
+    private val coverFetcher: CoverFetcher = CoverFetcher()
 ) {
     private val linkDao = database.linkDao()
     private val categoryDao = database.categoryDao()
     private val tagDao = database.tagDao()
+    private val ruleDao = database.categoryRuleDao()
 
     val links: Flow<List<LinkWithMeta>> = combine(
         linkDao.observeActive(),
@@ -143,7 +148,7 @@ class LinkRepository(
             is MetadataResult.Success -> {
                 val meta = result.metadata
                 val auto = if (link.categoryLocked) null else {
-                    categoryEngine.classify(
+                    classifyByRules(
                         host = UrlNormalizer.hostOf(link.originalUrl),
                         title = meta.title ?: link.title,
                         description = meta.description ?: link.description
@@ -174,6 +179,71 @@ class LinkRepository(
             }
         }
         return result
+    }
+
+    /** 分类：先用户规则，再内置规则。 */
+    suspend fun classifyByRules(
+        host: String,
+        title: String?,
+        description: String?
+    ): AutoCategoryEngine.Result? {
+        val rules = runCatching { ruleDao.getEnabledOnce() }.getOrDefault(emptyList())
+        val names = runCatching { categoryDao.getAllOnce().associate { it.id to it.name } }
+            .getOrDefault(emptyMap())
+        return categoryEngine.classify(host, title, description, rules, names)
+    }
+
+    /** 按当前规则重新整理所有未被用户锁定分类的链接，返回变更条数。 */
+    suspend fun recategorizeUnlocked(): Int {
+        val rules = runCatching { ruleDao.getEnabledOnce() }.getOrDefault(emptyList())
+        val categories = runCatching { categoryDao.getAllOnce() }.getOrDefault(emptyList())
+        val names = categories.associate { it.id to it.name }
+        val byName = categories.associateBy { it.name }
+        val fallbackId = byName[DefaultCategories.fallbackName()]?.id
+
+        var changed = 0
+        database.withTransaction {
+            linkDao.getAllOnce().filter { !it.categoryLocked }.forEach { link ->
+                val result = categoryEngine.classify(
+                    host = UrlNormalizer.hostOf(link.originalUrl),
+                    title = link.title,
+                    description = link.description,
+                    userRules = rules,
+                    categoryNames = names
+                )
+                val targetId = result?.let { byName[it.categoryName]?.id } ?: fallbackId
+                if (targetId != null && targetId != link.categoryId) {
+                    linkDao.setCategory(link.id, targetId, locked = false, now = System.currentTimeMillis())
+                    changed++
+                }
+            }
+        }
+        return changed
+    }
+
+    /** v1.3：把封面下载到本地，返回是否成功（文件读写放到 IO 线程）。 */
+    suspend fun cacheCover(linkId: Long): Boolean {
+        val link = linkDao.getById(linkId) ?: return false
+        val url = link.imageUrl?.takeIf { it.isNotBlank() } ?: return false
+        return when (val result = coverFetcher.fetch(url)) {
+            is CoverFetcher.Result.Error -> false
+            is CoverFetcher.Result.Ok -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val path = coverStorage.save(linkId, result.bytes)
+                if (path == null) {
+                    false
+                } else {
+                    linkDao.setCoverPath(linkId, path, System.currentTimeMillis())
+                    true
+                }
+            }
+        }
+    }
+
+    fun coverFileExists(linkId: Long): Boolean = coverStorage.pathFor(linkId) != null
+
+    suspend fun clearCoverCache(linkId: Long) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        coverStorage.delete(linkId)
+        linkDao.setCoverPath(linkId, null, System.currentTimeMillis())
     }
 
     /** 编辑器里的「解析」预览：不落库，只返回抓取结果。 */
@@ -213,15 +283,37 @@ class LinkRepository(
     suspend fun setCategory(id: Long, categoryId: Long) =
         linkDao.setCategory(id, categoryId, locked = true, now = System.currentTimeMillis())
 
-    suspend fun updateFields(id: Long, title: String?, description: String?, categoryId: Long?, note: String?) {
+    /**
+     * 编辑器保存：只改用户真正编辑过的字段（v1.3 修复：之前会把描述和备注写空）。
+     */
+    suspend fun updateTitleAndCategory(id: Long, title: String?, categoryId: Long?) {
         val current = linkDao.getById(id) ?: return
         linkDao.update(
             current.copy(
-                title = title?.trim()?.takeIf { it.isNotBlank() },
-                description = description?.trim()?.takeIf { it.isNotBlank() },
+                title = title?.trim()?.takeIf { it.isNotBlank() } ?: current.title,
                 categoryId = categoryId ?: current.categoryId,
                 categoryLocked = categoryId != null || current.categoryLocked,
-                note = note?.trim()?.takeIf { it.isNotBlank() },
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    /** 完整编辑（含描述与备注）；传 null 表示不修改该字段。 */
+    suspend fun updateFields(
+        id: Long,
+        title: String?,
+        description: String?,
+        categoryId: Long?,
+        note: String?
+    ) {
+        val current = linkDao.getById(id) ?: return
+        linkDao.update(
+            current.copy(
+                title = title?.trim()?.let { if (it.isEmpty()) current.title else it },
+                description = description?.trim()?.let { if (it.isEmpty()) current.description else it },
+                categoryId = categoryId ?: current.categoryId,
+                categoryLocked = categoryId != null || current.categoryLocked,
+                note = note?.trim()?.let { if (it.isEmpty()) current.note else it },
                 updatedAt = System.currentTimeMillis()
             )
         )
@@ -254,12 +346,16 @@ class LinkRepository(
     suspend fun deleteLink(id: Long): LinkEntity? {
         val entity = linkDao.getById(id) ?: return null
         linkDao.deleteById(id)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { coverStorage.delete(id) }
         return entity
     }
 
     suspend fun deleteLinks(ids: List<Long>): List<LinkEntity> {
         val entities = linkDao.getByIds(ids)
         linkDao.deleteByIds(ids)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            ids.forEach { coverStorage.delete(it) }
+        }
         return entities
     }
 

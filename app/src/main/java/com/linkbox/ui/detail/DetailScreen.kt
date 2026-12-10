@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
@@ -148,11 +149,9 @@ fun DetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
-            if (!link.imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = link.imageUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+            if (com.linkbox.ui.components.coverModelOf(link) != null) {
+                com.linkbox.ui.components.CoverImage(
+                    link = link,
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(16f / 9f)
@@ -238,6 +237,11 @@ fun DetailScreen(
                         modifier = Modifier.padding(top = 10.dp)
                     )
                 }
+                ActionPill(
+                    icon = Icons.Filled.Download,
+                    label = if (!link.coverPath.isNullOrBlank()) "封面已缓存" else "缓存封面",
+                    onClick = { viewModel.cacheCover() }
+                )
             }
 
             if (link.metadataStatus == MetadataStatus.FAILED.name) {

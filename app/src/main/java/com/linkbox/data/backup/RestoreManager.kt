@@ -62,6 +62,7 @@ class RestoreManager(
             // 分类不物理删除，因为默认分类不可删；下面按名称合并。
             linkDao.deleteByIds(linkDao.getAllOnce().map { it.id })
             tagDao.getAllOnce().forEach { tagDao.deleteTag(it.id) }
+            categoryDao.getAllOnce().filter { !it.isDefault }.forEach { categoryDao.deleteCustom(it.id) }
         }
 
         val existingCategories = categoryDao.getAllOnce().toMutableList()

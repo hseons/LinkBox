@@ -17,6 +17,8 @@ data class AppSettingsEntity(
     @ColumnInfo(name = "show_cover") val showCover: Boolean = true,
     /** v1.2：保存链接后是否自动抓取正文用于离线阅读。 */
     @ColumnInfo(name = "auto_offline_article", defaultValue = "0") val autoOfflineArticle: Boolean = false,
+    /** v1.3：保存链接后把封面下载到本地。 */
+    @ColumnInfo(name = "auto_cover", defaultValue = "0") val autoCover: Boolean = false,
     /** v1.2：阅读页字号倍率。 */
     @ColumnInfo(name = "reader_font_scale", defaultValue = "1.0") val readerFontScale: Float = 1.0f,
     @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
