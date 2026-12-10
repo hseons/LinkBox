@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LinkBox</string>
+    <string name="app_slogan">让收藏变简单，让找回变容易。</string>
+    <string name="tile_clipboard_label">保存剪贴板链接</string>
+</resources>

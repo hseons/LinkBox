@@ -1,0 +1,138 @@
+package com.linkbox.ui.settings
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.linkbox.AppContainer
+import com.linkbox.data.backup.BackupJson
+import com.linkbox.data.backup.RestoreManager
+import com.linkbox.data.local.entity.AppSettingsEntity
+import com.linkbox.data.local.entity.ListDensity
+import com.linkbox.data.local.entity.ThemeMode
+import com.linkbox.ui.common.SnackMessage
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class SettingsUiState(
+    val settings: AppSettingsEntity = AppSettingsEntity(),
+    val linkCount: Int = 0,
+    val categoryCount: Int = 0,
+    val tagCount: Int = 0,
+    val busy: Boolean = false
+)
+
+data class PendingRestore(val payload: BackupJson.Payload, val fileName: String)
+
+class SettingsViewModel(private val container: AppContainer) : ViewModel() {
+
+    private val settingsRepository = container.settingsRepository
+    private val repository = container.linkRepository
+
+    private val _messages = MutableSharedFlow<SnackMessage>(extraBufferCapacity = 4)
+    val messages: SharedFlow<SnackMessage> = _messages.asSharedFlow()
+
+    private val busyState = MutableStateFlow(false)
+    val pendingRestore = MutableStateFlow<PendingRestore?>(null)
+
+    val state: StateFlow<SettingsUiState> = combine(
+        settingsRepository.settings,
+        repository.totalCount,
+        container.categoryRepository.allCategories,
+        container.categoryRepository.tags
+    ) { settings, linkCount, categories, tags ->
+        SettingsUiState(
+            settings = settings,
+            linkCount = linkCount,
+            categoryCount = categories.size,
+            tagCount = tags.size
+        )
+    }.combine(busyState) { state, busy -> state.copy(busy = busy) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+
+    fun setTheme(mode: ThemeMode) {
+        viewModelScope.launch { settingsRepository.setThemeMode(mode) }
+    }
+
+    fun setDensity(density: ListDensity) {
+        viewModelScope.launch { settingsRepository.setListDensity(density) }
+    }
+
+    fun setShowCover(value: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowCover(value) }
+    }
+
+    fun setClipboardEnabled(value: Boolean) {
+        viewModelScope.launch { settingsRepository.setClipboardEnabled(value) }
+    }
+
+    /** v1.1：前台自动识别剪贴板。 */
+    fun setAutoClipboardEnabled(value: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoClipboardEnabled(value) }
+    }
+
+    fun suggestedBackupName(): String = container.backupManager.suggestedFileName()
+
+    fun export(uri: Uri) {
+        viewModelScope.launch {
+            busyState.value = true
+            val result = container.backupManager.exportTo(uri)
+            busyState.value = false
+            result.fold(
+                onSuccess = { data ->
+                    _messages.tryEmit(SnackMessage("已导出 ${data.linkCount} 条链接"))
+                },
+                onFailure = { error ->
+                    _messages.tryEmit(SnackMessage("导出失败：${error.message ?: "写入被拒绝"}"))
+                }
+            )
+        }
+    }
+
+    fun readBackup(uri: Uri) {
+        viewModelScope.launch {
+            busyState.value = true
+            val result = container.restoreManager.read(uri)
+            busyState.value = false
+            result.fold(
+                onSuccess = { payload ->
+                    pendingRestore.value = PendingRestore(payload, payload.createdAt ?: "所选文件")
+                },
+                onFailure = { error ->
+                    _messages.tryEmit(SnackMessage("备份校验失败：${error.message ?: "文件不可用"}"))
+                }
+            )
+        }
+    }
+
+    fun cancelRestore() {
+        pendingRestore.value = null
+    }
+
+    fun applyRestore(mode: RestoreManager.Mode) {
+        val pending = pendingRestore.value ?: return
+        pendingRestore.value = null
+        viewModelScope.launch {
+            busyState.value = true
+            val result = container.restoreManager.apply(pending.payload, mode)
+            busyState.value = false
+            result.fold(
+                onSuccess = { summary ->
+                    val action = if (mode == RestoreManager.Mode.REPLACE) "完整恢复" else "合并恢复"
+                    _messages.tryEmit(
+                        SnackMessage("${action}完成：新增 ${summary.linksAdded} 条，跳过重复 ${summary.linksSkipped} 条")
+                    )
+                },
+                onFailure = { error ->
+                    _messages.tryEmit(SnackMessage("恢复失败，数据未改动：${error.message ?: "未知错误"}"))
+                }
+            )
+        }
+    }
+}

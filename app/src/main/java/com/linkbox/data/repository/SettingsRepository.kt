@@ -1,0 +1,40 @@
+package com.linkbox.data.repository
+
+import com.linkbox.data.local.database.SettingsDao
+import com.linkbox.data.local.entity.AppSettingsEntity
+import com.linkbox.data.local.entity.ListDensity
+import com.linkbox.data.local.entity.SortOption
+import com.linkbox.data.local.entity.ThemeMode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+class SettingsRepository(private val settingsDao: SettingsDao) {
+
+    val settings: Flow<AppSettingsEntity> = settingsDao.observe().map { it ?: AppSettingsEntity() }
+
+    suspend fun current(): AppSettingsEntity {
+        settingsDao.get()?.let { return it }
+        val fresh = AppSettingsEntity()
+        settingsDao.upsert(fresh)
+        return fresh
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) = update { it.copy(themeMode = mode.value) }
+
+    suspend fun setDefaultSort(sort: SortOption) = update { it.copy(defaultSort = sort.value) }
+
+    suspend fun setListDensity(density: ListDensity) = update { it.copy(listDensity = density.value) }
+
+    suspend fun setClipboardEnabled(enabled: Boolean) = update { it.copy(clipboardEnabled = enabled) }
+
+    suspend fun setShowCover(enabled: Boolean) = update { it.copy(showCover = enabled) }
+
+    /** v1.1：前台自动识别剪贴板开关。 */
+    suspend fun setAutoClipboardEnabled(enabled: Boolean) =
+        update { it.copy(autoClipboardEnabled = enabled) }
+
+    private suspend fun update(transform: (AppSettingsEntity) -> AppSettingsEntity) {
+        val current = current()
+        settingsDao.upsert(transform(current).copy(id = 1, updatedAt = System.currentTimeMillis()))
+    }
+}
