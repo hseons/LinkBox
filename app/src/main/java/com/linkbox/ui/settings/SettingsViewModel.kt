@@ -142,10 +142,14 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     /** v1.4：导入浏览器书签 HTML。 */
-    fun importBookmarks(uri: Uri) {
+    fun importBookmarks(
+        uri: Uri,
+        mode: com.linkbox.data.backup.BookmarkImportManager.FolderMode =
+            com.linkbox.data.backup.BookmarkImportManager.FolderMode.AS_TAG
+    ) {
         viewModelScope.launch {
             busyState.value = true
-            val result = container.bookmarkImportManager.importFrom(uri)
+            val result = container.bookmarkImportManager.importFrom(uri, mode)
             busyState.value = false
             result.fold(
                 onSuccess = { summary ->

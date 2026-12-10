@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Label
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
@@ -50,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.linkbox.ui.common.TextFormat
 import com.linkbox.ui.common.containerViewModel
@@ -69,6 +72,9 @@ fun BatchScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showTagDialog by remember { mutableStateOf(false) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri -> uri?.let { viewModel.exportSelected(it) } }
 
     LaunchedEffect(preselectId) {
         preselectId?.let {
@@ -137,6 +143,11 @@ fun BatchScreen(
                     BatchAction("已读", Icons.Filled.Check) { viewModel.markReadSelected(true) }
                     BatchAction("分类", Icons.Filled.Folder) { showCategoryPicker = true }
                     BatchAction("标签", Icons.Filled.Label) { showTagDialog = true }
+                    BatchAction("导出", Icons.Filled.Save) {
+                        if (state.selected.isNotEmpty()) {
+                            exportLauncher.launch(com.linkbox.data.backup.MarkdownExporter.suggestedFileName())
+                        }
+                    }
                     BatchAction("删除", Icons.Filled.Delete) { showDeleteConfirm = true }
                 }
             }

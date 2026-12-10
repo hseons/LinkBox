@@ -61,6 +61,7 @@ fun SettingsScreen(
     var showPrivacy by remember { mutableStateOf(false) }
     var showChangelog by remember { mutableStateOf(false) }
     var showAiConfig by remember { mutableStateOf(false) }
+    var pendingBookmarkUri by remember { mutableStateOf<android.net.Uri?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -72,7 +73,7 @@ fun SettingsScreen(
 
     val bookmarkLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
-    ) { uri -> uri?.let { viewModel.importBookmarks(it) } }
+    ) { uri -> uri?.let { pendingBookmarkUri = it } }
 
     val markdownLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/markdown")
@@ -338,6 +339,41 @@ fun SettingsScreen(
                 )
             },
             confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("知道了") } }
+        )
+    }
+
+    pendingBookmarkUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingBookmarkUri = null },
+            title = { Text("导入书签") },
+            text = {
+                Text(
+                    "文件夹怎么处理？\n\n" +
+                        "· 当标签：链接进入「其他收藏」，文件夹名写成标签（可按标签筛选）\n" +
+                        "· 当分类：同名分类不存在时自动创建，链接直接进该分类并锁定"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.importBookmarks(
+                        uri,
+                        com.linkbox.data.backup.BookmarkImportManager.FolderMode.AS_CATEGORY
+                    )
+                    pendingBookmarkUri = null
+                }) { Text("文件夹当分类") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        viewModel.importBookmarks(
+                            uri,
+                            com.linkbox.data.backup.BookmarkImportManager.FolderMode.AS_TAG
+                        )
+                        pendingBookmarkUri = null
+                    }) { Text("文件夹当标签") }
+                    TextButton(onClick = { pendingBookmarkUri = null }) { Text("取消") }
+                }
+            }
         )
     }
 

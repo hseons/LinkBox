@@ -210,6 +210,23 @@ class LinkRepository(
         return result
     }
 
+    /**
+     * v1.5：导入书签时按文件夹名归类；分类不存在则创建。
+     * 这是用户显式选择的结果，因此锁定分类，避免后续自动规则覆盖。
+     */
+    suspend fun assignCategoryForImport(linkId: Long, categoryName: String): Boolean {
+        val name = categoryName.trim().takeIf { it.isNotBlank() } ?: return false
+        val existing = categoryDao.findByName(name)
+        val categoryId = existing?.id ?: categoryRepository.createCategory(
+            name = name,
+            color = IMPORT_COLORS[kotlin.math.abs(name.hashCode()) % IMPORT_COLORS.size],
+            icon = "folder"
+        )
+        if (categoryId <= 0L) return false
+        linkDao.setCategory(linkId, categoryId, locked = true, now = System.currentTimeMillis())
+        return true
+    }
+
     /** 分类：先用户规则，再内置规则。 */
     suspend fun classifyByRules(
         host: String,
@@ -473,4 +490,11 @@ class LinkRepository(
     }.lowercase()
 
     fun observeCount(): Flow<Int> = totalCount.map { it }
+
+    private companion object {
+        /** 导入时给新建分类分配的候选颜色，与 UI 色板保持一致。 */
+        val IMPORT_COLORS = listOf(
+            "#8C6A3F", "#3F5E8C", "#8C4A4A", "#4A6B5A", "#6B6B68", "#7A6F63", "#5C5470"
+        )
+    }
 }

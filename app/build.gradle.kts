@@ -12,8 +12,8 @@ android {
         applicationId = "com.linkbox"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.4.1"
+        versionCode = 7
+        versionName = "1.5.0"
 
         // 版本与项目地址只在这里定义，UI 一律读 BuildConfig，禁止硬编码。
         buildConfigField("String", "GITHUB_REPO_URL", "\"https://github.com/hseons/LinkBox\"")

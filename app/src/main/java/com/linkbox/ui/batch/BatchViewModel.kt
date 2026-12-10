@@ -136,6 +136,20 @@ class BatchViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** v1.5：把选中的链接导出成 Markdown。 */
+    fun exportSelected(uri: android.net.Uri) {
+        val ids = selection.value.toList()
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val result = container.markdownExportManager.export(uri, ids)
+            result.fold(
+                onSuccess = { count -> _messages.tryEmit(SnackMessage("已导出 $count 条到 Markdown")) },
+                onFailure = { error -> _messages.tryEmit(SnackMessage("导出失败：${error.message ?: "写入被拒绝"}")) }
+            )
+            selection.value = emptySet()
+        }
+    }
+
     fun undoDelete(entities: List<LinkEntity>) {
         if (entities.isEmpty()) return
         viewModelScope.launch { repository.restoreLinks(entities) }

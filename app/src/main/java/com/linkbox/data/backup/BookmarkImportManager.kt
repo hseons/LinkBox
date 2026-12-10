@@ -16,6 +16,9 @@ class BookmarkImportManager(
     private val linkRepository: LinkRepository
 ) {
 
+    /** v1.5：导入时文件夹的处理方式。 */
+    enum class FolderMode { AS_TAG, AS_CATEGORY }
+
     data class Summary(
         val added: Int,
         val duplicate: Int,
@@ -23,7 +26,10 @@ class BookmarkImportManager(
         val folders: List<String>
     )
 
-    suspend fun importFrom(uri: Uri, folderAsTag: Boolean = true): kotlin.Result<Summary> =
+    suspend fun importFrom(
+        uri: Uri,
+        mode: FolderMode = FolderMode.AS_TAG
+    ): kotlin.Result<Summary> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val html = context.contentResolver.openInputStream(uri)?.use { stream ->
@@ -44,9 +50,11 @@ class BookmarkImportManager(
                     when (val outcome = linkRepository.importLink(entry.url, titleHint = entry.title)) {
                         is AddLinkOutcome.Added -> {
                             added++
-                            if (folderAsTag) {
-                                entry.folder?.let { folder ->
-                                    linkRepository.addTagToLink(outcome.linkId, folder)
+                            entry.folder?.let { folder ->
+                                when (mode) {
+                                    FolderMode.AS_TAG -> linkRepository.addTagToLink(outcome.linkId, folder)
+                                    FolderMode.AS_CATEGORY ->
+                                        linkRepository.assignCategoryForImport(outcome.linkId, folder)
                                 }
                             }
                         }
