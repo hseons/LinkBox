@@ -91,7 +91,9 @@ class LinkRepository(
         titleHint: String? = null,
         categoryId: Long? = null
     ): AddLinkOutcome {
-        val validated = when (val check = UrlValidator.validate(rawUrl)) {
+        // 保存只做格式校验：断网 / DNS 被劫持 / 代理 fake-ip 都不该导致存不下链接，
+        // 真正的私网拦截在抓取时由 UrlValidator.validate + OkHttp DNS 负责。
+        val validated = when (val check = UrlValidator.validateFormat(rawUrl)) {
             is UrlValidator.Result.Invalid -> return AddLinkOutcome.Rejected(check.reason)
             is UrlValidator.Result.Valid -> check.url
         }

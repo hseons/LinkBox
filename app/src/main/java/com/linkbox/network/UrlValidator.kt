@@ -8,10 +8,16 @@ import java.net.InetAddress
 import java.net.URI
 
 /**
- * 用户提供 URL 的安全校验。
+ * 用户提供 URL 的安全校验，分成两层：
  *
- * 即使 LinkBox 没有云服务器，客户端直接请求用户提供的地址也存在风险：
- * 可能被用来探测本机、局域网设备或云元数据端点，因此必须校验。
+ * 1. [validateFormat]：只校验协议与域名格式，**不查 DNS**。保存链接时用这一层——
+ *    收藏是本地操作，断网、DNS 被劫持、用 Clash fake-ip 都不该让人存不下东西。
+ * 2. [validate]：格式 + DNS 解析 + 私有地址拦截。真正发起网络请求（抓网页、抓封面）前用这一层，
+ *    防的是「用户给的网址把 App 引向内网/本机」。
+ *
+ * 注意：RFC 2544 的 198.18.0.0/15 属于基准测试网段，但很多代理（Clash / Surge 的 fake-ip 模式）
+ * 会把所有域名解析到 198.18.x.x。它既不是本机也不是局域网，因此在手机上不拦截，
+ * 否则开了代理的用户会「所有链接都报私有地址」。
  */
 object UrlValidator {
 
@@ -29,9 +35,8 @@ object UrlValidator {
         data class Invalid(val reason: String) : Result
     }
 
-    suspend fun validate(rawUrl: String): Result = withContext(Dispatchers.IO) { validateBlocking(rawUrl) }
-
-    fun validateBlocking(rawUrl: String): Result {
+    /** 保存用：只校验协议与域名，不访问网络。 */
+    fun validateFormat(rawUrl: String): Result {
         val candidate = rawUrl.trim()
         if (candidate.isEmpty()) return Result.Invalid("链接为空")
 
@@ -43,16 +48,33 @@ object UrlValidator {
 
         val host = uri.host?.lowercase()
         if (host.isNullOrBlank()) return Result.Invalid("链接缺少有效域名")
-        if (host in BLOCKED_HOSTS) return Result.Invalid("不允许访问本机地址")
-        if (BLOCKED_SUFFIXES.any { host.endsWith(it) }) return Result.Invalid("不允许访问本地网络地址")
+        if (host in BLOCKED_HOSTS) return Result.Invalid("不允许保存本机地址")
+        if (BLOCKED_SUFFIXES.any { host.endsWith(it) }) return Result.Invalid("不允许保存本地网络地址")
+
+        return Result.Valid(uri.toString())
+    }
+
+    /** 抓取用：格式 + DNS + 私有地址。 */
+    suspend fun validate(rawUrl: String): Result = withContext(Dispatchers.IO) { validateBlocking(rawUrl) }
+
+    fun validateBlocking(rawUrl: String): Result {
+        val formatted = validateFormat(rawUrl)
+        val url = when (formatted) {
+            is Result.Invalid -> return formatted
+            is Result.Valid -> formatted.url
+        }
+        val host = runCatching { URI(url).host }.getOrNull() ?: return Result.Invalid("链接缺少有效域名")
 
         val addresses = runCatching { InetAddress.getAllByName(host) }.getOrNull()
             ?: return Result.Invalid("域名无法解析")
-
         if (addresses.isEmpty()) return Result.Invalid("域名无法解析")
-        if (addresses.any { isBlocked(it) }) return Result.Invalid("目标地址位于私有或本地网络")
 
-        return Result.Valid(uri.toString())
+        // 只要还能解析出至少一个可访问的地址就放行：
+        // 多 A 记录里有个别内网地址是常见情况，不应因此拒绝整条链接。
+        if (addresses.all { isBlocked(it) }) {
+            return Result.Invalid("目标地址位于本地网络，已拦截")
+        }
+        return Result.Valid(url)
     }
 
     /** IP 是否属于不应被访问的地址范围。 */
@@ -89,10 +111,9 @@ object UrlValidator {
         if (b0 == 192 && b1 == 0 && (b[2].toInt() and 0xFF) == 0) return true
         // 192.168.0.0/16
         if (b0 == 192 && b1 == 168) return true
-        // 198.18.0.0/15
-        if (b0 == 198 && b1 in 18..19) return true
         // 224.0.0.0/4 组播 + 240.0.0.0/4 保留 + 广播
         if (b0 >= 224) return true
+        // 198.18.0.0/15 不拦截：代理 fake-ip 常用该段（见类注释）
         return false
     }
 
